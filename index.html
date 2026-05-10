@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Study Planner</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial, sans-serif;
+}
+
+body{
+    background:#0f172a;
+    color:white;
+    min-height:100vh;
+    padding:20px;
+}
+
+.container{
+    max-width:1000px;
+    margin:auto;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+    color:#38bdf8;
+}
+
+.card{
+    background:#1e293b;
+    padding:20px;
+    border-radius:15px;
+    margin-bottom:20px;
+    box-shadow:0 0 10px rgba(0,0,0,0.4);
+}
+
+input,button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:10px;
+    font-size:16px;
+}
+
+input{
+    background:#334155;
+    color:white;
+}
+
+button{
+    background:#38bdf8;
+    color:black;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#0ea5e9;
+}
+
+.task{
+    background:#334155;
+    padding:15px;
+    border-radius:10px;
+    margin-top:10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.delete{
+    background:red;
+    color:white;
+    width:auto;
+    padding:8px 15px;
+}
+
+.clock{
+    text-align:center;
+    font-size:28px;
+    margin-bottom:20px;
+    color:#38bdf8;
+}
+
+.progress-bar{
+    width:100%;
+    background:#334155;
+    border-radius:20px;
+    overflow:hidden;
+    margin-top:10px;
+}
+
+.progress{
+    height:20px;
+    width:0%;
+    background:#22c55e;
+    text-align:center;
+    color:white;
+}
+
+.timer{
+    text-align:center;
+    font-size:40px;
+    margin-top:15px;
+    color:#facc15;
+}
+
+.quote{
+    text-align:center;
+    margin-top:20px;
+    font-style:italic;
+    color:#cbd5e1;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>📚 AI Study Planner</h1>
+
+<div class="clock" id="clock"></div>
+
+<div class="card">
+<h2>Add Study Task</h2>
+
+<input type="text" id="subject" placeholder="Subject Name">
+
+<input type="time" id="time">
+
+<button onclick="addTask()">Add Task</button>
+</div>
+
+<div class="card">
+<h2>Today's Tasks</h2>
+<div id="taskList"></div>
+</div>
+
+<div class="card">
+<h2>📊 Study Progress</h2>
+
+<button onclick="increaseProgress()">Complete Study Session</button>
+
+<div class="progress-bar">
+<div class="progress" id="progress">0%</div>
+</div>
+</div>
+
+<div class="card">
+<h2>⏳ Pomodoro Timer</h2>
+
+<div class="timer" id="timer">25:00</div>
+
+<button onclick="startTimer()">Start Timer</button>
+</div>
+
+<div class="quote" id="quote"></div>
+
+</div>
+
+<script>
+
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+function saveTasks(){
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+function renderTasks(){
+
+    const taskList = document.getElementById("taskList");
+
+    taskList.innerHTML = "";
+
+    tasks.forEach((task,index)=>{
+
+        taskList.innerHTML += `
+
+        <div class="task">
+
+            <div>
+                <h3>${task.subject}</h3>
+                <p>⏰ ${task.time}</p>
+            </div>
+
+            <button class="delete" onclick="deleteTask(${index})">
+            Delete
+            </button>
+
+        </div>
+        `;
+    });
+}
+
+function addTask(){
+
+    const subject = document.getElementById("subject").value;
+    const time = document.getElementById("time").value;
+
+    if(subject==="" || time===""){
+        alert("Fill all fields");
+        return;
+    }
+
+    tasks.push({
+        subject,
+        time
+    });
+
+    saveTasks();
+    renderTasks();
+
+    document.getElementById("subject").value="";
+    document.getElementById("time").value="";
+}
+
+function deleteTask(index){
+
+    tasks.splice(index,1);
+
+    saveTasks();
+
+    renderTasks();
+}
+
+function updateClock(){
+
+    const now = new Date();
+
+    document.getElementById("clock").innerHTML =
+    "🕒 " + now.toLocaleTimeString();
+
+    checkNotification();
+}
+
+setInterval(updateClock,1000);
+
+function checkNotification(){
+
+    const now = new Date();
+
+    const currentTime =
+    now.getHours().toString().padStart(2,'0')
+    + ":" +
+    now.getMinutes().toString().padStart(2,'0');
+
+    tasks.forEach(task=>{
+
+        if(task.time === currentTime){
+
+            if(Notification.permission === "granted"){
+
+                new Notification("📚 Study Reminder",{
+                    body:"Time to study " + task.subject
+                });
+            }
+        }
+    });
+}
+
+if(Notification.permission !== "granted"){
+    Notification.requestPermission();
+}
+
+let progressValue = 0;
+
+function increaseProgress(){
+
+    if(progressValue < 100){
+
+        progressValue += 10;
+
+        document.getElementById("progress").style.width =
+        progressValue + "%";
+
+        document.getElementById("progress").innerHTML =
+        progressValue + "%";
+    }
+}
+
+let timer;
+let timeLeft = 1500;
+
+function startTimer(){
+
+    clearInterval(timer);
+
+    timer = setInterval(()=>{
+
+        let minutes = Math.floor(timeLeft / 60);
+
+        let seconds = timeLeft % 60;
+
+        document.getElementById("timer").innerHTML =
+        `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+
+        timeLeft--;
+
+        if(timeLeft < 0){
+
+            clearInterval(timer);
+
+            alert("Pomodoro Session Complete!");
+
+            timeLeft = 1500;
+        }
+
+    },1000);
+}
+
+const quotes = [
+
+"Success starts with self-discipline.",
+"Study now and make your future bright.",
+"Small progress is still progress.",
+"Believe in yourself.",
+"Consistency beats motivation."
+
+];
+
+document.getElementById("quote").innerHTML =
+quotes[Math.floor(Math.random()*quotes.length)];
+
+renderTasks();
+
+</script>
+
+</body>
+</html>
